@@ -1,0 +1,367 @@
+@page "/project/{ProjectId:int}"
+@using FinancialMonitoring.Core.Models
+@using FinancialMonitoring.Service.Interfaces
+@using FinancialMonitoring.Service.Implementation
+@inject IProjectService ProjectService
+@inject IDevelopmentHourService DevelopmentHourService
+@inject IExternalServiceService ExternalServiceService
+@inject IPrototypingService PrototypingService
+@inject IInventoryService InventoryService
+@inject IMilestoneService MilestoneService
+@inject AuthStateService AuthState
+@inject NavigationManager Navigation
+
+<div class="min-h-screen bg-gradient-to-br from-slate-50 via-slate-100 to-slate-50 p-6">
+    @if (loading)
+    {
+        <div class="text-center py-12">
+            <div class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+            <p class="mt-4 text-slate-600">Loading project...</p>
+        </div>
+    }
+    else if (project == null)
+    {
+        <div class="max-w-7xl mx-auto">
+            <div class="bg-white rounded-xl shadow-lg p-12 text-center">
+                <svg class="w-16 h-16 mx-auto text-red-400 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                </svg>
+                <h3 class="text-xl font-semibold text-slate-700 mb-2">Project Not Found</h3>
+                <p class="text-slate-600 mb-4">The project you're looking for doesn't exist or you don't have access to it.</p>
+                <button @onclick="GoToProjects" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium transition-all">
+                    Back to Projects
+                </button>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="max-w-7xl mx-auto">
+            <div class="flex items-center justify-between mb-8">
+                <div class="flex items-center space-x-4">
+                    <button @onclick="GoToProjects" class="text-slate-600 hover:text-slate-800 transition-colors">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+                        </svg>
+                    </button>
+                    <div>
+                        <h1 class="text-4xl font-bold text-slate-800">@project.Name</h1>
+                        <p class="text-slate-600 mt-1">@project.Description</p>
+                    </div>
+                </div>
+                <span class="@GetStatusBadgeClass(project.Status) px-4 py-2 rounded-full text-sm font-medium">
+                    @project.Status.ToString()
+                </span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                <div class="bg-white rounded-xl shadow-lg p-6 border-l-4 border-blue-500">
+                    <div class="flex justify-between items-start mb-2">
+                        <span class="text-slate-600 text-sm font-medium">Total Budget</span>
+                        <svg class="w-5 h-5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1"/>
+                        </svg>
+                    </div>
+                    <div class="text-3xl font-bold text-slate-800">€@project.TotalBudget.ToString("N0")</div>
+                    <div class="text-sm text-slate-500 mt-1">Allocated budget</div>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-lg p-6 border-l-4 border-green-500">
+                    <div class="flex justify-between items-start mb-2">
+                        <span class="text-slate-600 text-sm font-medium">Development Hours</span>
+                        <svg class="w-5 h-5 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        </svg>
+                    </div>
+                    <div class="text-3xl font-bold text-slate-800">@totalUsedHours.ToString("N0")h</div>
+                    <div class="text-sm text-slate-500 mt-1">Cost: €@devHoursCost.ToString("N0")</div>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-lg p-6 border-l-4 border-purple-500">
+                    <div class="flex justify-between items-start mb-2">
+                        <span class="text-slate-600 text-sm font-medium">Total Spent</span>
+                        <svg class="w-5 h-5 text-purple-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+                        </svg>
+                    </div>
+                    <div class="text-3xl font-bold text-slate-800">€@totalSpent.ToString("N0")</div>
+                    <div class="text-sm text-slate-500 mt-1">@budgetSpentPercentage.ToString("N1")% of budget</div>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-lg p-6 border-l-4 border-orange-500">
+                    <div class="flex justify-between items-start mb-2">
+                        <span class="text-slate-600 text-sm font-medium">Remaining</span>
+                        <svg class="w-5 h-5 text-orange-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
+                        </svg>
+                    </div>
+                    <div class="text-3xl font-bold text-slate-800">€@budgetRemaining.ToString("N0")</div>
+                    <div class="text-sm text-slate-500 mt-1">@((100 - budgetSpentPercentage).ToString("N1"))% available</div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+                <div class="bg-white rounded-xl shadow-lg p-6">
+                    <h3 class="text-xl font-bold text-slate-800 mb-4">Budget Progress</h3>
+                    <div class="space-y-4">
+                        <div>
+                            <div class="flex justify-between text-sm mb-1">
+                                <span class="text-slate-600">Budget Used</span>
+                                <span class="font-semibold text-slate-800">@budgetSpentPercentage.ToString("N1")%</span>
+                            </div>
+                            <div class="w-full bg-slate-200 rounded-full h-4">
+                                <div class="@GetBudgetBarClass() h-4 rounded-full transition-all" style="width: @Math.Min(budgetSpentPercentage, 100)%"></div>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4 pt-2">
+                            <div>
+                                <span class="text-slate-600 text-sm">Spent</span>
+                                <div class="text-2xl font-bold text-slate-800">€@totalSpent.ToString("N0")</div>
+                            </div>
+                            <div>
+                                <span class="text-slate-600 text-sm">Remaining</span>
+                                <div class="text-2xl font-bold text-slate-800">€@budgetRemaining.ToString("N0")</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-lg p-6">
+                    <h3 class="text-xl font-bold text-slate-800 mb-4">Cost Breakdown</h3>
+                    <div class="space-y-3">
+                        <div class="flex justify-between items-center">
+                            <div class="flex items-center space-x-2">
+                                <div class="w-3 h-3 bg-green-500 rounded-full"></div>
+                                <span class="text-slate-600 text-sm">Development Hours</span>
+                            </div>
+                            <span class="font-semibold text-slate-800">€@devHoursCost.ToString("N0")</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <div class="flex items-center space-x-2">
+                                <div class="w-3 h-3 bg-purple-500 rounded-full"></div>
+                                <span class="text-slate-600 text-sm">External Services</span>
+                            </div>
+                            <span class="font-semibold text-slate-800">€@externalServicesCost.ToString("N0")</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <div class="flex items-center space-x-2">
+                                <div class="w-3 h-3 bg-orange-500 rounded-full"></div>
+                                <span class="text-slate-600 text-sm">Prototyping</span>
+                            </div>
+                            <span class="font-semibold text-slate-800">€@prototypingCost.ToString("N0")</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <div class="flex items-center space-x-2">
+                                <div class="w-3 h-3 bg-indigo-500 rounded-full"></div>
+                                <span class="text-slate-600 text-sm">Inventory Usage</span>
+                            </div>
+                            <span class="font-semibold text-slate-800">€@inventoryCost.ToString("N0")</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-lg p-6 mb-8">
+                <h3 class="text-xl font-bold text-slate-800 mb-4">Milestones Progress</h3>
+                @if (totalMilestones > 0)
+                {
+                    <div class="mb-4">
+                        <div class="flex justify-between text-sm mb-1">
+                            <span class="text-slate-600">@completedMilestones of @totalMilestones milestones completed</span>
+                            <span class="font-semibold text-slate-800">@milestonesCompletionPercentage.ToString("N0")%</span>
+                        </div>
+                        <div class="w-full bg-slate-200 rounded-full h-4">
+                            <div class="bg-blue-500 h-4 rounded-full transition-all" style="width: @milestonesCompletionPercentage%"></div>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <p class="text-slate-600">No milestones defined yet.</p>
+                }
+            </div>
+
+            <div class="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl shadow-lg p-8 border border-blue-100">
+                <h3 class="text-2xl font-bold text-slate-800 mb-6">Quick Actions</h3>
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <button @onclick='() => Navigation.NavigateTo($"/development-hours")' 
+                            class="bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-700 p-4 rounded-lg shadow transition-all text-center">
+                        <svg class="w-8 h-8 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        </svg>
+                        <span class="text-sm font-medium">Dev Hours</span>
+                    </button>
+                    <button @onclick='() => Navigation.NavigateTo($"/external-services")' 
+                            class="bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-700 p-4 rounded-lg shadow transition-all text-center">
+                        <svg class="w-8 h-8 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                        </svg>
+                        <span class="text-sm font-medium">Services</span>
+                    </button>
+                    <button @onclick='() => Navigation.NavigateTo($"/prototyping")' 
+                            class="bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-700 p-4 rounded-lg shadow transition-all text-center">
+                        <svg class="w-8 h-8 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+                        </svg>
+                        <span class="text-sm font-medium">Prototyping</span>
+                    </button>
+                    <button @onclick='() => Navigation.NavigateTo($"/inventory")' 
+                            class="bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-700 p-4 rounded-lg shadow transition-all text-center">
+                        <svg class="w-8 h-8 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+                        </svg>
+                        <span class="text-sm font-medium">Inventory</span>
+                    </button>
+                    <button @onclick='() => Navigation.NavigateTo($"/milestones")' 
+                            class="bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-700 p-4 rounded-lg shadow transition-all text-center">
+                        <svg class="w-8 h-8 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9"/>
+                        </svg>
+                        <span class="text-sm font-medium">Milestones</span>
+                    </button>
+                    <button @onclick='() => Navigation.NavigateTo($"/reports")' 
+                            class="bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-700 p-4 rounded-lg shadow transition-all text-center">
+                        <svg class="w-8 h-8 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                        </svg>
+                        <span class="text-sm font-medium">Reports</span>
+                    </button>
+                    <button @onclick='() => Navigation.NavigateTo($"/dashboard")' 
+                            class="bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-700 p-4 rounded-lg shadow transition-all text-center">
+                        <svg class="w-8 h-8 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a1 1 0 011-1h4a1 1 0 011 1v7a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM14 5a1 1 0 011-1h4a1 1 0 011 1v3a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 16a1 1 0 011-1h4a1 1 0 011 1v3a1 1 0 01-1 1H5a1 1 0 01-1-1v-3zM14 12a1 1 0 011-1h4a1 1 0 011 1v7a1 1 0 01-1 1h-4a1 1 0 01-1-1v-7z"/>
+                        </svg>
+                        <span class="text-sm font-medium">Dashboard</span>
+                    </button>
+                    <button @onclick="GoToProjects" 
+                            class="bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-700 p-4 rounded-lg shadow transition-all text-center">
+                        <svg class="w-8 h-8 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/>
+                        </svg>
+                        <span class="text-sm font-medium">All Projects</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public int ProjectId { get; set; }
+
+    private Project? project;
+    private bool loading = true;
+
+    private decimal totalUsedHours = 0;
+    private decimal devHoursCost = 0;
+    private decimal externalServicesCost = 0;
+    private decimal prototypingCost = 0;
+    private decimal inventoryCost = 0;
+    private decimal totalSpent = 0;
+    private decimal budgetRemaining = 0;
+    private decimal budgetSpentPercentage = 0;
+
+    private int totalMilestones = 0;
+    private int completedMilestones = 0;
+    private decimal milestonesCompletionPercentage = 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!AuthState.IsAuthenticated)
+        {
+            Navigation.NavigateTo("/login");
+            return;
+        }
+
+        await LoadProjectData();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadProjectData();
+    }
+
+    private async Task LoadProjectData()
+    {
+        loading = true;
+
+        try
+        {
+            project = await ProjectService.GetProjectByIdAsync(ProjectId);
+
+            if (project == null)
+            {
+                loading = false;
+                return;
+            }
+
+            if (AuthState.CurrentUser?.Role != UserRole.Admin)
+            {
+                var userProjects = await ProjectService.GetProjectsByUserIdAsync(AuthState.CurrentUser!.Id);
+                if (!userProjects.Any(p => p.Id == ProjectId))
+                {
+                    project = null;
+                    loading = false;
+                    return;
+                }
+            }
+
+            var devHours = (await DevelopmentHourService.GetAllByProjectIdAsync(ProjectId)).ToList();
+            totalUsedHours = devHours.Sum(h => h.UsedHours);
+            devHoursCost = devHours.Sum(h => h.UsedHours * h.HourlyRate);
+
+            var externalServices = (await ExternalServiceService.GetAllByProjectIdAsync(ProjectId)).ToList();
+            externalServicesCost = externalServices.Sum(s => s.ActualCost > 0 ? s.ActualCost : s.EstimatedCost);
+
+            var prototyping = (await PrototypingService.GetAllByProjectIdAsync(ProjectId)).ToList();
+            prototypingCost = prototyping.Sum(p => p.TotalCost);
+
+            var inventory = (await InventoryService.GetAllByProjectIdAsync(ProjectId)).ToList();
+            inventoryCost = inventory.Sum(i => i.TotalCost);
+
+            var milestones = (await MilestoneService.GetAllByProjectIdAsync(ProjectId)).ToList();
+            totalMilestones = milestones.Count;
+            completedMilestones = milestones.Count(m => m.Status == MilestoneStatus.Complete);
+            milestonesCompletionPercentage = totalMilestones > 0 ? (decimal)completedMilestones / totalMilestones * 100 : 0;
+
+            totalSpent = devHoursCost + externalServicesCost + prototypingCost + inventoryCost;
+            budgetRemaining = project.TotalBudget - totalSpent;
+            budgetSpentPercentage = project.TotalBudget > 0 ? (totalSpent / project.TotalBudget) * 100 : 0;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading project: {ex.Message}");
+            project = null;
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private void GoToProjects()
+    {
+        Navigation.NavigateTo("/projects");
+    }
+
+    private string GetStatusBadgeClass(ProjectStatus status)
+    {
+        return status switch
+        {
+            ProjectStatus.Planning => "bg-blue-100 text-blue-800",
+            ProjectStatus.Active => "bg-green-100 text-green-800",
+            ProjectStatus.OnHold => "bg-yellow-100 text-yellow-800",
+            ProjectStatus.Completed => "bg-gray-100 text-gray-800",
+            ProjectStatus.Cancelled => "bg-red-100 text-red-800",
+            _ => "bg-gray-100 text-gray-800"
+        };
+    }
+
+    private string GetBudgetBarClass()
+    {
+        if (budgetSpentPercentage >= 90) return "bg-red-500";
+        if (budgetSpentPercentage >= 75) return "bg-yellow-500";
+        return "bg-blue-500";
+    }
+}

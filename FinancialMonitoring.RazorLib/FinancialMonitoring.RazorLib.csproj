@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+    <PropertyGroup>
+        <TargetFramework>net9.0</TargetFramework>
+
+        <!-- Project Options -->
+        <Nullable>enable</Nullable>
+        <LangVersion>latest</LangVersion>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <RootNamespace>FinancialMonitoring.RazorLib</RootNamespace>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <SupportedPlatform Include="browser" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="BCrypt.Net-Next" />
+        <PackageReference Include="Microsoft.AspNetCore.Components.Web" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\FinancialMonitoring.Core\FinancialMonitoring.Core.csproj" />
+      <ProjectReference Include="..\FinancialMonitoring.Service\FinancialMonitoring.Service.csproj" />
+    </ItemGroup>
+	<!-- Temporarily comment out web build targets
+	<Target Name="InstallWebDependencies" BeforeTargets="Build" Condition=" !Exists('node_modules') ">
+		<Exec Command="npm install" />
+	</Target>
+
+	<Target Name="BuildWebAssets" BeforeTargets="Build">
+		<Exec Command="npx vite build" />
+	</Target>
+	-->
+</Project>

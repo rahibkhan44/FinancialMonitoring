@@ -1,0 +1,266 @@
+﻿@page "/login"
+@layout LoginLayout
+@using FinancialMonitoring.Core.DTOs
+@using FinancialMonitoring.Service
+@using FinancialMonitoring.Service.Implementation
+@inject IAuthService AuthService
+@inject AuthStateService AuthState
+@inject NavigationManager Navigation
+
+<div class="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-4">
+    <!-- Background Pattern -->
+    <div class="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(59,130,246,0.1),transparent_50%)]"></div>
+    
+    <div class="relative w-full max-w-md z-10">
+        <!-- Logo and Title -->
+        <div class="text-center mb-8">
+            <h1 class="text-5xl font-bold text-white tracking-wider mb-2">
+                NORAS
+            </h1>
+            <p class="text-xl text-gray-300 tracking-widest font-light">
+                MONEY MATRIX
+            </p>
+        </div>
+
+        <!-- Auth Card -->
+        <div class="bg-slate-800/50 backdrop-blur-sm border border-slate-700/50 rounded-2xl p-8 shadow-2xl">
+            <!-- Toggle Tabs -->
+            <div class="flex gap-2 mb-6 bg-slate-900/50 rounded-lg p-1">
+                <button
+                    @onclick="() => isSignUp = false"
+                    class="@GetTabClass(false)">
+                    Sign In
+                </button>
+                <button
+                    @onclick="() => isSignUp = true"
+                    class="@GetTabClass(true)">
+                    Sign Up
+                </button>
+            </div>
+
+            @if (!string.IsNullOrEmpty(errorMessage))
+            {
+                <div class="mb-4 p-3 bg-red-500/10 border border-red-500/50 rounded-lg text-red-400 text-sm">
+                    @errorMessage
+                </div>
+            }
+
+            @if (!string.IsNullOrEmpty(successMessage))
+            {
+                <div class="mb-4 p-3 bg-green-500/10 border border-green-500/50 rounded-lg text-green-400 text-sm">
+                    @successMessage
+                </div>
+            }
+
+            <EditForm Model="@(isSignUp ? (object)registerRequest : loginRequest)" OnValidSubmit="HandleSubmit">
+                <DataAnnotationsValidator />
+                
+                <div class="space-y-4">
+                    <!-- Sign Up Only Fields -->
+                    @if (isSignUp)
+                    {
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-300 mb-2">
+                                    First Name
+                                </label>
+                                <InputText @bind-Value="registerRequest.FirstName" 
+                                           placeholder="John"
+                                           class="w-full bg-slate-900/50 border border-slate-600/50 rounded-lg px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" />
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-300 mb-2">
+                                    Last Name
+                                </label>
+                                <InputText @bind-Value="registerRequest.LastName" 
+                                           placeholder="Doe"
+                                           class="w-full bg-slate-900/50 border border-slate-600/50 rounded-lg px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" />
+                            </div>
+                        </div>
+                    }
+
+                    <!-- Email Field -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-300 mb-2">
+                            Email Address
+                        </label>
+                        <div class="relative">
+                            <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                            </svg>
+                            @if (isSignUp)
+                            {
+                                <InputText @bind-Value="registerRequest.Email" 
+                                           type="email"
+                                           placeholder="your.email@example.com"
+                                           class="w-full bg-slate-900/50 border border-slate-600/50 rounded-lg pl-11 pr-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" />
+                            }
+                            else
+                            {
+                                <InputText @bind-Value="loginRequest.Email" 
+                                           type="email"
+                                           placeholder="your.email@example.com"
+                                           class="w-full bg-slate-900/50 border border-slate-600/50 rounded-lg pl-11 pr-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" />
+                            }
+                        </div>
+                    </div>
+
+                    <!-- Password Field -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-300 mb-2">
+                            Password
+                        </label>
+                        <div class="relative">
+                            <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                            </svg>
+                            @if (isSignUp)
+                            {
+                                <InputText @bind-Value="registerRequest.Password" 
+                                           type="@(showPassword ? "text" : "password")"
+                                           placeholder="••••••••"
+                                           class="w-full bg-slate-900/50 border border-slate-600/50 rounded-lg pl-11 pr-11 py-3 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" />
+                            }
+                            else
+                            {
+                                <InputText @bind-Value="loginRequest.Password" 
+                                           type="@(showPassword ? "text" : "password")"
+                                           placeholder="••••••••"
+                                           class="w-full bg-slate-900/50 border border-slate-600/50 rounded-lg pl-11 pr-11 py-3 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" />
+                            }
+                            <button type="button" @onclick="TogglePasswordVisibility" 
+                                    class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300">
+                                @if (showPassword)
+                                {
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
+                                    </svg>
+                                }
+                                else
+                                {
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                    </svg>
+                                }
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Submit Button -->
+                    <button type="submit" 
+                            disabled="@isLoading"
+                            class="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-blue-600/50 text-white font-semibold py-3 rounded-lg transition-all shadow-lg hover:shadow-blue-500/50 mt-6">
+                        @if (isLoading)
+                        {
+                            <span>Processing...</span>
+                        }
+                        else
+                        {
+                            <span>@(isSignUp ? "Sign Up" : "Sign In")</span>
+                        }
+                    </button>
+                </div>
+            </EditForm>
+
+            @if (!isSignUp)
+            {
+                <div class="text-center mt-6">
+                    <button class="text-gray-400 hover:text-blue-400 text-sm transition-colors">
+                        Forgot password?
+                    </button>
+                </div>
+            }
+        </div>
+
+        <!-- Footer Text -->
+        <p class="text-center text-gray-500 text-sm mt-6">
+            © 2025 NORAS Money Matrix. All rights reserved.
+        </p>
+    </div>
+</div>
+
+@code {
+    private bool isSignUp = false;
+    private bool showPassword = false;
+    private bool isLoading = false;
+    private string errorMessage = string.Empty;
+    private string successMessage = string.Empty;
+
+    private LoginRequest loginRequest = new();
+    private RegisterRequest registerRequest = new();
+
+    protected override void OnInitialized()
+    {
+        // If user is already authenticated, redirect to project selection
+        if (AuthState.IsAuthenticated)
+        {
+            Navigation.NavigateTo("/project-selection");
+        }
+
+#if DEBUG
+        loginRequest.Email = "admin@noras.com";
+        loginRequest.Password = "admin123";
+#endif
+    }
+
+    private string GetTabClass(bool isSignUpTab)
+    {
+        var baseClass = "flex-1 py-2 px-4 rounded-md font-medium transition-all";
+        return isSignUpTab == isSignUp
+            ? $"{baseClass} bg-blue-600 text-white shadow-lg"
+            : $"{baseClass} text-gray-400 hover:text-gray-200";
+    }
+
+    private void TogglePasswordVisibility()
+    {
+        showPassword = !showPassword;
+    }
+
+    private async Task HandleSubmit()
+    {
+        isLoading = true;
+        errorMessage = string.Empty;
+        successMessage = string.Empty;
+
+        try
+        {
+            LoginResponse response;
+            
+            if (isSignUp)
+            {
+                response = await AuthService.RegisterAsync(registerRequest);
+            }
+            else
+            {
+                response = await AuthService.LoginAsync(loginRequest);
+            }
+
+            if (response.Success)
+            {
+                successMessage = response.Message;
+                
+                // Set authentication state
+                if (response.User != null && !string.IsNullOrEmpty(response.Token))
+                {
+                    AuthState.SetAuthState(response.User, response.Token);
+                }
+                
+                await Task.Delay(500); // Brief delay to show success message
+                Navigation.NavigateTo("/project-selection");
+            }
+            else
+            {
+                errorMessage = response.Message;
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"An error occurred: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+}

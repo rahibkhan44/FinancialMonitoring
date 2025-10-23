@@ -1,0 +1,375 @@
+﻿@using FinancialMonitoring.Core.Models
+@using FinancialMonitoring.Service.Interfaces
+@using FinancialMonitoring.Service.Implementation
+@inject IUserManagementService UserManagementService
+@inject AuthStateService AuthState
+@inject NavigationManager Navigation
+
+<div class="min-h-screen bg-gradient-to-br from-slate-50 via-slate-100 to-slate-50 p-6">
+    <div class="max-w-7xl mx-auto">
+        <div class="flex justify-between items-center mb-8">
+            <div>
+                <h1 class="text-4xl font-bold text-slate-800 mb-2">User Management</h1>
+                <p class="text-slate-600">Manage users and their access roles</p>
+            </div>
+            <button @onclick="ShowAddUserModal" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium transition-all flex items-center">
+                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/>
+                </svg>
+                Add User
+            </button>
+        </div>
+
+        @if (loading)
+        {
+            <div class="text-center py-12">
+                <div class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+                <p class="mt-4 text-slate-600">Loading users...</p>
+            </div>
+        }
+        else
+        {
+            <div class="bg-white rounded-xl shadow-lg overflow-hidden">
+                <table class="w-full">
+                    <thead class="bg-slate-800 text-white">
+                        <tr>
+                            <th class="px-6 py-4 text-left text-sm font-semibold">Name</th>
+                            <th class="px-6 py-4 text-left text-sm font-semibold">Email</th>
+                            <th class="px-6 py-4 text-left text-sm font-semibold">Role</th>
+                            <th class="px-6 py-4 text-left text-sm font-semibold">Status</th>
+                            <th class="px-6 py-4 text-left text-sm font-semibold">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-200">
+                        @foreach (var user in users)
+                        {
+                            <tr class="hover:bg-slate-50 transition-colors">
+                                <td class="px-6 py-4">
+                                    <div class="font-medium text-slate-800">@user.FirstName @user.LastName</div>
+                                </td>
+                                <td class="px-6 py-4 text-slate-600">@user.Email</td>
+                                <td class="px-6 py-4">
+                                    <span class="@GetRoleBadgeClass(user.Role) px-3 py-1 rounded-full text-xs font-medium">
+                                        @user.Role.ToString()
+                                    </span>
+                                </td>
+                                <td class="px-6 py-4">
+                                    <span class="@(user.IsActive ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800") px-3 py-1 rounded-full text-xs font-medium">
+                                        @(user.IsActive ? "Active" : "Inactive")
+                                    </span>
+                                </td>
+                                <td class="px-6 py-4">
+                                    <div class="flex space-x-2">
+                                        <button @onclick="() => ShowEditUserModal(user)" class="text-blue-600 hover:text-blue-700 text-sm font-medium">
+                                            Edit
+                                        </button>
+                                        @if (user.IsActive)
+                                        {
+                                            <button @onclick="() => DeactivateUser(user.Id)" class="text-yellow-600 hover:text-yellow-700 text-sm font-medium">
+                                                Deactivate
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <button @onclick="() => ActivateUser(user.Id)" class="text-green-600 hover:text-green-700 text-sm font-medium">
+                                                Activate
+                                            </button>
+                                        }
+                                        <button @onclick="() => ShowResetPasswordModal(user)" class="text-purple-600 hover:text-purple-700 text-sm font-medium">
+                                            Reset Password
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+
+        @if (showModal)
+        {
+            <div class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50" @onclick="CloseModal">
+                <div class="bg-white rounded-xl shadow-2xl max-w-md w-full p-8" @onclick:stopPropagation="true">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-2xl font-bold text-slate-800">@(isEditMode ? "Edit User" : "Add User")</h2>
+                        <button @onclick="CloseModal" class="text-slate-400 hover:text-slate-600">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                            </svg>
+                        </button>
+                    </div>
+
+                    @if (!string.IsNullOrEmpty(errorMessage))
+                    {
+                        <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+                            @errorMessage
+                        </div>
+                    }
+
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 mb-2">First Name</label>
+                            <input @bind="editingUser.FirstName" type="text" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" />
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 mb-2">Last Name</label>
+                            <input @bind="editingUser.LastName" type="text" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" />
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 mb-2">Email</label>
+                            <input @bind="editingUser.Email" type="email" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" />
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 mb-2">Role</label>
+                            <select @bind="editingUser.Role" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                                @foreach (UserRole role in Enum.GetValues(typeof(UserRole)))
+                                {
+                                    <option value="@role">@role.ToString()</option>
+                                }
+                            </select>
+                        </div>
+
+                        @if (!isEditMode)
+                        {
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-2">Password</label>
+                                <input @bind="newPassword" type="password" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" />
+                            </div>
+                        }
+                    </div>
+
+                    <div class="flex justify-end space-x-4 mt-8">
+                        <button @onclick="CloseModal" class="px-6 py-2 border border-slate-300 rounded-lg text-slate-700 hover:bg-slate-50 transition-all">
+                            Cancel
+                        </button>
+                        <button @onclick="SaveUser" class="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition-all">
+                            @(isEditMode ? "Update" : "Create")
+                        </button>
+                    </div>
+                </div>
+            </div>
+        }
+
+        @if (showPasswordModal)
+        {
+            <div class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50" @onclick="ClosePasswordModal">
+                <div class="bg-white rounded-xl shadow-2xl max-w-md w-full p-8" @onclick:stopPropagation="true">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-2xl font-bold text-slate-800">Reset Password</h2>
+                        <button @onclick="ClosePasswordModal" class="text-slate-400 hover:text-slate-600">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                            </svg>
+                        </button>
+                    </div>
+
+                    @if (!string.IsNullOrEmpty(errorMessage))
+                    {
+                        <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+                            @errorMessage
+                        </div>
+                    }
+
+                    <div class="mb-6">
+                        <label class="block text-sm font-medium text-slate-700 mb-2">New Password</label>
+                        <input @bind="newPassword" type="password" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" />
+                    </div>
+
+                    <div class="flex justify-end space-x-4">
+                        <button @onclick="ClosePasswordModal" class="px-6 py-2 border border-slate-300 rounded-lg text-slate-700 hover:bg-slate-50 transition-all">
+                            Cancel
+                        </button>
+                        <button @onclick="ResetPassword" class="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition-all">
+                            Reset Password
+                        </button>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private List<User> users = new();
+    private bool loading = true;
+    private bool showModal = false;
+    private bool showPasswordModal = false;
+    private bool isEditMode = false;
+    private User editingUser = new();
+    private int selectedUserId = 0;
+    private string newPassword = string.Empty;
+    private string errorMessage = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!AuthState.IsAuthenticated || AuthState.CurrentUser?.Role != UserRole.Admin)
+        {
+            Navigation.NavigateTo("/");
+            return;
+        }
+
+        await LoadUsers();
+    }
+
+    private async Task LoadUsers()
+    {
+        loading = true;
+        try
+        {
+            users = (await UserManagementService.GetAllUsersAsync()).ToList();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error loading users: {ex.Message}";
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private void ShowAddUserModal()
+    {
+        isEditMode = false;
+        editingUser = new User { Role = UserRole.Viewer };
+        newPassword = string.Empty;
+        errorMessage = string.Empty;
+        showModal = true;
+    }
+
+    private void ShowEditUserModal(User user)
+    {
+        isEditMode = true;
+        editingUser = new User
+        {
+            Id = user.Id,
+            FirstName = user.FirstName,
+            LastName = user.LastName,
+            Email = user.Email,
+            Role = user.Role
+        };
+        errorMessage = string.Empty;
+        showModal = true;
+    }
+
+    private void ShowResetPasswordModal(User user)
+    {
+        selectedUserId = user.Id;
+        newPassword = string.Empty;
+        errorMessage = string.Empty;
+        showPasswordModal = true;
+    }
+
+    private void CloseModal()
+    {
+        showModal = false;
+        errorMessage = string.Empty;
+    }
+
+    private void ClosePasswordModal()
+    {
+        showPasswordModal = false;
+        errorMessage = string.Empty;
+    }
+
+    private async Task SaveUser()
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(editingUser.FirstName) || string.IsNullOrWhiteSpace(editingUser.LastName))
+            {
+                errorMessage = "First name and last name are required";
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(editingUser.Email))
+            {
+                errorMessage = "Email is required";
+                return;
+            }
+
+            if (!isEditMode && string.IsNullOrWhiteSpace(newPassword))
+            {
+                errorMessage = "Password is required for new users";
+                return;
+            }
+
+            if (isEditMode)
+            {
+                await UserManagementService.UpdateUserAsync(editingUser, AuthState.CurrentUser!.Id);
+            }
+            else
+            {
+                await UserManagementService.CreateUserAsync(editingUser, newPassword, AuthState.CurrentUser!.Id);
+            }
+
+            await LoadUsers();
+            CloseModal();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error saving user: {ex.Message}";
+        }
+    }
+
+    private async Task ActivateUser(int userId)
+    {
+        try
+        {
+            await UserManagementService.ActivateUserAsync(userId);
+            await LoadUsers();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error activating user: {ex.Message}";
+        }
+    }
+
+    private async Task DeactivateUser(int userId)
+    {
+        try
+        {
+            await UserManagementService.DeactivateUserAsync(userId);
+            await LoadUsers();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error deactivating user: {ex.Message}";
+        }
+    }
+
+    private async Task ResetPassword()
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(newPassword))
+            {
+                errorMessage = "Password is required";
+                return;
+            }
+
+            await UserManagementService.ResetPasswordAsync(selectedUserId, newPassword);
+            ClosePasswordModal();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error resetting password: {ex.Message}";
+        }
+    }
+
+    private string GetRoleBadgeClass(UserRole role)
+    {
+        return role switch
+        {
+            UserRole.Admin => "bg-purple-100 text-purple-800",
+            UserRole.ProjectManager => "bg-blue-100 text-blue-800",
+            UserRole.Finance => "bg-green-100 text-green-800",
+            UserRole.Viewer => "bg-gray-100 text-gray-800",
+            _ => "bg-gray-100 text-gray-800"
+        };
+    }
+}

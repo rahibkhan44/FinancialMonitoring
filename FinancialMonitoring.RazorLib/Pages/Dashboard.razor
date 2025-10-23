@@ -1,0 +1,435 @@
+﻿@page "/dashboard"
+@using FinancialMonitoring.Core.Models
+@using FinancialMonitoring.Service.Interfaces
+@using FinancialMonitoring.Service.Implementation
+@using Microsoft.JSInterop
+@implements IDisposable
+@inject IProjectService ProjectService
+@inject IDevelopmentHourService DevelopmentHourService
+@inject IExternalServiceService ExternalServiceService
+@inject IPrototypingService PrototypingService
+@inject IInventoryService InventoryService
+@inject IMilestoneService MilestoneService
+@inject AuthStateService AuthState
+@inject ProjectStateService ProjectState
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<div class="min-h-screen bg-gradient-to-br from-slate-50 via-slate-100 to-slate-50 p-6">
+    <div class="max-w-7xl mx-auto">
+        @if (ProjectState.CurrentProject != null)
+        {
+            <div class="mb-6 flex items-center justify-between">
+                <div>
+                    <h1 class="text-4xl font-bold text-slate-800 mb-2">Dashboard</h1>
+                    <p class="text-slate-600">Financial overview for <span class="font-semibold">@ProjectState.CurrentProject.Name</span></p>
+                </div>
+                <button @onclick="ChangeProject" 
+                        class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-all flex items-center gap-2">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+                    </svg>
+                    Change Project
+                </button>
+            </div>
+        }
+        else
+        {
+            <h1 class="text-4xl font-bold text-slate-800 mb-8">Dashboard</h1>
+        }
+        
+        @if (!string.IsNullOrEmpty(errorMessage))
+        {
+            <div class="mb-6 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg">
+                @errorMessage
+            </div>
+        }
+
+        @if (ProjectState.CurrentProject != null)
+        {
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                <!-- Budget Card -->
+                <div class="bg-white shadow-lg rounded-xl p-6 border-l-4 border-blue-500">
+                    <div class="flex items-center justify-between mb-2">
+                        <h3 class="text-sm font-medium text-slate-600">Total Budget</h3>
+                        <svg class="h-8 w-8 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                    </div>
+                    <p class="text-3xl font-bold text-slate-800">$@ProjectState.CurrentProject.TotalBudget.ToString("N0")</p>
+                    <p class="text-xs text-slate-500 mt-1">Project allocation</p>
+                </div>
+
+                <!-- Status Card -->
+                <div class="bg-white shadow-lg rounded-xl p-6 border-l-4 border-green-500">
+                    <div class="flex items-center justify-between mb-2">
+                        <h3 class="text-sm font-medium text-slate-600">Project Status</h3>
+                        <svg class="h-8 w-8 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                    </div>
+                    <p class="text-2xl font-bold text-slate-800">@ProjectState.CurrentProject.Status.ToString()</p>
+                    <p class="text-xs text-slate-500 mt-1">Current state</p>
+                </div>
+
+                <!-- Team Members Card -->
+                <div class="bg-white shadow-lg rounded-xl p-6 border-l-4 border-purple-500">
+                    <div class="flex items-center justify-between mb-2">
+                        <h3 class="text-sm font-medium text-slate-600">Team Members</h3>
+                        <svg class="h-8 w-8 text-purple-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+                        </svg>
+                    </div>
+                    <p class="text-3xl font-bold text-slate-800">@ProjectState.CurrentProject.UserCount</p>
+                    <p class="text-xs text-slate-500 mt-1">Active members</p>
+                </div>
+
+                <!-- Duration Card -->
+                <div class="bg-white shadow-lg rounded-xl p-6 border-l-4 border-orange-500">
+                    <div class="flex items-center justify-between mb-2">
+                        <h3 class="text-sm font-medium text-slate-600">Timeline</h3>
+                        <svg class="h-8 w-8 text-orange-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        </svg>
+                    </div>
+                    <p class="text-xl font-bold text-slate-800">
+                        @if (ProjectState.CurrentProject.EndDate.HasValue)
+                        {
+                            @GetDaysRemaining()
+                        }
+                        else
+                        {
+                            <text>Ongoing</text>
+                        }
+                    </p>
+                    <p class="text-xs text-slate-500 mt-1">
+                        @ProjectState.CurrentProject.StartDate.ToString("MMM dd, yyyy")
+                    </p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+                <div class="bg-gradient-to-br from-blue-50 to-blue-100 shadow-lg rounded-xl p-6 border-l-4 border-blue-600">
+                    <div class="flex items-center gap-3 mb-3">
+                        <div class="p-2 bg-blue-600 rounded-lg">
+                            <svg class="h-6 w-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                        </div>
+                        <h3 class="text-lg font-semibold text-slate-800">Total Spent</h3>
+                    </div>
+                    <p class="text-4xl font-bold text-blue-700 mb-2">$@totalSpent.ToString("N2")</p>
+                    <div class="flex items-center justify-between text-sm">
+                        <span class="text-slate-600">of $@ProjectState.CurrentProject.TotalBudget.ToString("N0")</span>
+                        <span class="@(spentPercentage > 90 ? "text-red-600" : spentPercentage > 70 ? "text-orange-600" : "text-green-600") font-semibold">
+                            @spentPercentage.ToString("F1")%
+                        </span>
+                    </div>
+                    <div class="mt-3 bg-white rounded-full h-3 overflow-hidden">
+                        <div class="@(spentPercentage > 90 ? "bg-red-500" : spentPercentage > 70 ? "bg-orange-500" : "bg-green-500") h-full transition-all duration-500" 
+                             style="width: @Math.Min(spentPercentage, 100)%"></div>
+                    </div>
+                </div>
+
+                <div class="bg-gradient-to-br from-green-50 to-green-100 shadow-lg rounded-xl p-6 border-l-4 border-green-600">
+                    <div class="flex items-center gap-3 mb-3">
+                        <div class="p-2 bg-green-600 rounded-lg">
+                            <svg class="h-6 w-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                        </div>
+                        <h3 class="text-lg font-semibold text-slate-800">Budget Remaining</h3>
+                    </div>
+                    <p class="text-4xl font-bold text-green-700 mb-2">$@remainingBudget.ToString("N2")</p>
+                    <div class="flex items-center justify-between text-sm">
+                        <span class="text-slate-600">Available funds</span>
+                        <span class="@(remainingBudget < 0 ? "text-red-600" : "text-green-600") font-semibold">
+                            @((100 - spentPercentage).ToString("F1"))%
+                        </span>
+                    </div>
+                    <div class="mt-3 text-xs text-slate-600">
+                        @if (remainingBudget < 0)
+                        {
+                            <span class="text-red-600 font-semibold">⚠️ Over budget!</span>
+                        }
+                        else if (remainingBudget < ProjectState.CurrentProject.TotalBudget * 0.1m)
+                        {
+                            <span class="text-orange-600 font-semibold">⚠️ Low budget</span>
+                        }
+                        else
+                        {
+                            <span class="text-green-600 font-semibold">✓ On track</span>
+                        }
+                    </div>
+                </div>
+
+                <div class="bg-gradient-to-br from-purple-50 to-purple-100 shadow-lg rounded-xl p-6 border-l-4 border-purple-600">
+                    <div class="flex items-center gap-3 mb-3">
+                        <div class="p-2 bg-purple-600 rounded-lg">
+                            <svg class="h-6 w-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                        </div>
+                        <h3 class="text-lg font-semibold text-slate-800">Development Hours</h3>
+                    </div>
+                    <p class="text-4xl font-bold text-purple-700 mb-2">@totalUsedHours.ToString("N0")</p>
+                    <div class="flex items-center justify-between text-sm">
+                        <span class="text-slate-600">of @totalPlannedHours planned</span>
+                        <span class="@(hoursPercentage > 90 ? "text-red-600" : hoursPercentage > 70 ? "text-orange-600" : "text-green-600") font-semibold">
+                            @hoursPercentage.ToString("F1")%
+                        </span>
+                    </div>
+                    <div class="mt-3 bg-white rounded-full h-3 overflow-hidden">
+                        <div class="@(hoursPercentage > 90 ? "bg-red-500" : hoursPercentage > 70 ? "bg-orange-500" : "bg-purple-500") h-full transition-all duration-500" 
+                             style="width: @Math.Min(hoursPercentage, 100)%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+                <div class="bg-white shadow-lg rounded-xl p-6">
+                    <h2 class="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2">
+                        <svg class="h-6 w-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z" />
+                        </svg>
+                        Cost Distribution
+                    </h2>
+                    <div class="relative" style="height: 300px;">
+                        <canvas id="costPieChart"></canvas>
+                    </div>
+                    <div class="mt-4 grid grid-cols-2 gap-3 text-sm">
+                        <div class="flex items-center gap-2">
+                            <div class="w-4 h-4 bg-blue-500 rounded"></div>
+                            <span class="text-slate-700">Internal: $@internalCost.ToString("N2")</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="w-4 h-4 bg-green-500 rounded"></div>
+                            <span class="text-slate-700">External: $@externalCost.ToString("N2")</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="w-4 h-4 bg-orange-500 rounded"></div>
+                            <span class="text-slate-700">Prototyping: $@prototypingCost.ToString("N2")</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="w-4 h-4 bg-purple-500 rounded"></div>
+                            <span class="text-slate-700">Inventory: $@inventoryCost.ToString("N2")</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white shadow-lg rounded-xl p-6">
+                    <h2 class="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2">
+                        <svg class="h-6 w-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                        </svg>
+                        Development Hours Comparison
+                    </h2>
+                    <div class="relative" style="height: 300px;">
+                        <canvas id="hoursBarChart"></canvas>
+                    </div>
+                    <div class="mt-4 grid grid-cols-2 gap-3 text-sm">
+                        <div class="flex items-center gap-2">
+                            <div class="w-4 h-4 bg-blue-500 rounded"></div>
+                            <span class="text-slate-700">Planned: @totalPlannedHours hrs</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="w-4 h-4 bg-green-500 rounded"></div>
+                            <span class="text-slate-700">Used: @totalUsedHours hrs</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white shadow-lg rounded-xl p-6">
+                <h2 class="text-2xl font-bold text-slate-800 mb-4">Project Overview</h2>
+                <p class="text-slate-600 mb-4">@(string.IsNullOrEmpty(ProjectState.CurrentProject.Description) ? "No description available" : ProjectState.CurrentProject.Description)</p>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+                    <div>
+                        <h3 class="text-lg font-semibold text-slate-700 mb-2">Quick Actions</h3>
+                        <div class="space-y-2">
+                            <a href="/development-hours" class="block px-4 py-3 bg-slate-50 hover:bg-slate-100 rounded-lg transition-all">
+                                Development Hours
+                            </a>
+                            <a href="/external-services" class="block px-4 py-3 bg-slate-50 hover:bg-slate-100 rounded-lg transition-all">
+                                External Services
+                            </a>
+                            <a href="/prototyping" class="block px-4 py-3 bg-slate-50 hover:bg-slate-100 rounded-lg transition-all">
+                                Prototyping Costs
+                            </a>
+                            <a href="/inventory" class="block px-4 py-3 bg-slate-50 hover:bg-slate-100 rounded-lg transition-all">
+                                Inventory Usage
+                            </a>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <h3 class="text-lg font-semibold text-slate-700 mb-2">Reports</h3>
+                        <div class="space-y-2">
+                            <a href="/milestones" class="block px-4 py-3 bg-slate-50 hover:bg-slate-100 rounded-lg transition-all">
+                                Milestones
+                            </a>
+                            <a href="/reports" class="block px-4 py-3 bg-slate-50 hover:bg-slate-100 rounded-lg transition-all">
+                                Monthly Reports
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="bg-white shadow-lg rounded-xl p-12 text-center">
+                <svg class="mx-auto h-16 w-16 text-slate-400 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
+                </svg>
+                <h3 class="text-xl font-semibold text-slate-700 mb-2">No Project Selected</h3>
+                <p class="text-slate-600 mb-6">Please select a project to view the dashboard</p>
+                <button @onclick="SelectProject"
+                        class="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-all">
+                    Select Project
+                </button>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private string errorMessage = string.Empty;
+    private decimal totalSpent = 0;
+    private decimal remainingBudget = 0;
+    private decimal spentPercentage = 0;
+    private decimal internalCost = 0;
+    private decimal externalCost = 0;
+    private decimal prototypingCost = 0;
+    private decimal inventoryCost = 0;
+    private decimal totalPlannedHours = 0;
+    private decimal totalUsedHours = 0;
+    private decimal hoursPercentage = 0;
+
+    protected override void OnInitialized()
+    {
+        if (!AuthState.IsAuthenticated || AuthState.CurrentUser == null)
+        {
+            Navigation.NavigateTo("/login");
+            return;
+        }
+
+        if (!ProjectState.HasSelectedProject)
+        {
+            Navigation.NavigateTo("/project-selection");
+            return;
+        }
+
+        ProjectState.ProjectChanged += StateHasChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && ProjectState.CurrentProject != null)
+        {
+            await LoadDashboardData();
+            await Task.Delay(100);
+            await RenderCharts();
+        }
+    }
+
+    private async Task LoadDashboardData()
+    {
+        try
+        {
+            var projectId = ProjectState.CurrentProject.Id;
+
+            var developmentHours = await DevelopmentHourService.GetAllByProjectIdAsync(projectId);
+            var externalServices = await ExternalServiceService.GetAllByProjectIdAsync(projectId);
+            var prototyping = await PrototypingService.GetAllByProjectIdAsync(projectId);
+            var inventory = await InventoryService.GetAllByProjectIdAsync(projectId);
+
+            totalPlannedHours = developmentHours.Sum(h => h.PlannedHours);
+            totalUsedHours = developmentHours.Sum(h => h.UsedHours);
+            hoursPercentage = totalPlannedHours > 0 ? (totalUsedHours / totalPlannedHours * 100) : 0;
+
+            internalCost = totalUsedHours * 90;
+            
+            externalCost = 0;
+            foreach (var service in externalServices)
+            {
+                externalCost += service.ActualCost > 0 ? service.ActualCost : service.EstimatedCost;
+            }
+            
+            prototypingCost = prototyping.Sum(p => p.TotalCost);
+            inventoryCost = inventory.Sum(i => i.TotalCost);
+
+            totalSpent = internalCost + externalCost + prototypingCost + inventoryCost;
+            remainingBudget = ProjectState.CurrentProject.TotalBudget - totalSpent;
+            spentPercentage = ProjectState.CurrentProject.TotalBudget > 0 
+                ? (totalSpent / ProjectState.CurrentProject.TotalBudget * 100) 
+                : 0;
+
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error loading dashboard data: {ex.Message}";
+        }
+    }
+
+    private async Task RenderCharts()
+    {
+        try
+        {
+            await Task.Delay(500);
+            
+            var costLabels = new[] { "Internal", "External", "Prototyping", "Inventory" };
+            var costData = new[] { (double)internalCost, (double)externalCost, (double)prototypingCost, (double)inventoryCost };
+            var costColors = new[] { "rgba(59, 130, 246, 0.8)", "rgba(16, 185, 129, 0.8)", "rgba(251, 146, 60, 0.8)", "rgba(139, 92, 246, 0.8)" };
+
+            await JS.InvokeVoidAsync("ChartInterop.createPieChart", "costPieChart", costLabels, costData, costColors);
+
+            var hourCategories = new[] { "Total Hours" };
+            var plannedData = new[] { (double)totalPlannedHours };
+            var usedData = new[] { (double)totalUsedHours };
+
+            await JS.InvokeVoidAsync("ChartInterop.createBarChart", "hoursBarChart", hourCategories, plannedData, usedData);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error rendering charts: {ex.Message}";
+            Console.WriteLine($"Error rendering charts: {ex.Message}");
+        }
+    }
+
+    public void Dispose()
+    {
+        ProjectState.ProjectChanged -= StateHasChanged;
+    }
+
+    private void ChangeProject()
+    {
+        ProjectState.ClearCurrentProject();
+        Navigation.NavigateTo("/project-selection");
+    }
+
+    private void SelectProject()
+    {
+        Navigation.NavigateTo("/project-selection");
+    }
+
+    private string GetDaysRemaining()
+    {
+        if (ProjectState.CurrentProject?.EndDate == null)
+            return "Ongoing";
+
+        var days = (ProjectState.CurrentProject.EndDate.Value - DateTime.UtcNow).Days;
+        
+        if (days < 0)
+            return "Overdue";
+        else if (days == 0)
+            return "Due Today";
+        else if (days == 1)
+            return "1 Day";
+        else
+            return $"{days} Days";
+    }
+}

@@ -1,0 +1,356 @@
+﻿@page "/projects"
+@using FinancialMonitoring.Core.Models
+@using FinancialMonitoring.Service.Interfaces
+@using FinancialMonitoring.Service.Implementation
+@inject IProjectService ProjectService
+@inject AuthStateService AuthState
+@inject NavigationManager Navigation
+
+<div class="min-h-screen bg-gradient-to-br from-slate-50 via-slate-100 to-slate-50 p-6">
+    <div class="max-w-7xl mx-auto">
+        <div class="flex justify-between items-center mb-8">
+            <div>
+                <h1 class="text-4xl font-bold text-slate-800 mb-2">Projects</h1>
+                <p class="text-slate-600">Manage your financial monitoring projects</p>
+            </div>
+            @if (AuthState.CurrentUser?.Role >= UserRole.ProjectManager)
+            {
+                <button @onclick="ShowAddProjectModal" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium transition-all flex items-center">
+                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/>
+                    </svg>
+                    New Project
+                </button>
+            }
+        </div>
+
+        @if (projects.Any())
+        {
+            <div class="mb-6">
+                <input type="text" placeholder="Search projects by name, description, or status..." 
+                       class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" 
+                       @bind="searchQuery" @bind:event="oninput" @bind:after="FilterProjects" />
+            </div>
+        }
+
+        @if (loading)
+        {
+            <div class="text-center py-12">
+                <div class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+                <p class="mt-4 text-slate-600">Loading projects...</p>
+            </div>
+        }
+        else if (!projects.Any())
+        {
+            <div class="bg-white rounded-xl shadow-lg p-12 text-center">
+                <svg class="w-16 h-16 mx-auto text-slate-400 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
+                </svg>
+                <h3 class="text-xl font-semibold text-slate-700 mb-2">No Projects Yet</h3>
+                <p class="text-slate-600 mb-4">Create your first project to start tracking finances</p>
+                @if (AuthState.CurrentUser?.Role >= UserRole.ProjectManager)
+                {
+                    <button @onclick="ShowAddProjectModal" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium transition-all">
+                        Create Project
+                    </button>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                @foreach (var project in filteredProjects)
+                {
+                    <div class="bg-white rounded-xl shadow-lg hover:shadow-xl transition-all border border-slate-200 overflow-hidden cursor-pointer"
+                         @onclick="() => SelectProject(project.Id)">
+                        <div class="p-6">
+                            <div class="flex justify-between items-start mb-4">
+                                <h3 class="text-xl font-bold text-slate-800">@project.Name</h3>
+                                <span class="@GetStatusBadgeClass(project.Status) px-3 py-1 rounded-full text-xs font-medium">
+                                    @project.Status.ToString()
+                                </span>
+                            </div>
+                            <p class="text-slate-600 text-sm mb-4 line-clamp-2">@project.Description</p>
+                            
+                            <div class="space-y-2 mb-4">
+                                <div class="flex justify-between text-sm">
+                                    <span class="text-slate-600">Budget:</span>
+                                    <span class="font-semibold text-slate-800">€@project.TotalBudget.ToString("N0")</span>
+                                </div>
+                                <div class="flex justify-between text-sm">
+                                    <span class="text-slate-600">Start Date:</span>
+                                    <span class="font-semibold text-slate-800">@project.StartDate.ToShortDateString()</span>
+                                </div>
+                            </div>
+
+                            <div class="pt-4 border-t border-slate-200 flex justify-between items-center">
+                                <span class="text-xs text-slate-500">
+                                    Created @project.CreatedAt.ToShortDateString()
+                                </span>
+                                @if (AuthState.CurrentUser?.Role >= UserRole.ProjectManager)
+                                {
+                                    <div class="flex gap-2">
+                                        <button @onclick:stopPropagation="true" @onclick="() => ShowEditProjectModal(project)" 
+                                                class="text-blue-600 hover:text-blue-700 text-sm font-medium">
+                                            Edit
+                                        </button>
+                                        <button @onclick:stopPropagation="true" @onclick="() => DeleteProject(project.Id)" 
+                                                class="text-red-600 hover:text-red-700 text-sm font-medium">
+                                            Delete
+                                        </button>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+
+        @if (showModal)
+        {
+            <div class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50" @onclick="CloseModal">
+                <div class="bg-white rounded-xl shadow-2xl max-w-2xl w-full p-8 max-h-[90vh] overflow-y-auto" @onclick:stopPropagation="true">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-2xl font-bold text-slate-800">@(isEditMode ? "Edit Project" : "New Project")</h2>
+                        <button @onclick="CloseModal" class="text-slate-400 hover:text-slate-600">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                            </svg>
+                        </button>
+                    </div>
+
+                    @if (!string.IsNullOrEmpty(errorMessage))
+                    {
+                        <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+                            @errorMessage
+                        </div>
+                    }
+
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 mb-2">Project Name</label>
+                            <input @bind="editingProject.Name" type="text" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" placeholder="Enter project name" />
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 mb-2">Description</label>
+                            <textarea @bind="editingProject.Description" rows="3" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" placeholder="Enter project description"></textarea>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-2">Total Budget (€)</label>
+                                <input @bind="editingProject.TotalBudget" type="number" step="1000" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" placeholder="0" />
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-2">Status</label>
+                                <select @bind="editingProject.Status" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                                    @foreach (ProjectStatus status in Enum.GetValues(typeof(ProjectStatus)))
+                                    {
+                                        <option value="@status">@status.ToString()</option>
+                                    }
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-2">Start Date</label>
+                                <input @bind="editingProject.StartDate" type="date" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" />
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-2">End Date (Optional)</label>
+                                <input @bind="editingProject.EndDate" type="date" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end space-x-4 mt-8">
+                        <button @onclick="CloseModal" class="px-6 py-2 border border-slate-300 rounded-lg text-slate-700 hover:bg-slate-50 transition-all">
+                            Cancel
+                        </button>
+                        <button @onclick="SaveProject" class="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition-all">
+                            @(isEditMode ? "Update" : "Create") Project
+                        </button>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private List<Project> projects = new();
+    private List<Project> filteredProjects = new();
+    private bool loading = true;
+    private bool showModal = false;
+    private bool isEditMode = false;
+    private Project editingProject = new();
+    private string errorMessage = string.Empty;
+    private string searchQuery = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!AuthState.IsAuthenticated)
+        {
+            Navigation.NavigateTo("/login");
+            return;
+        }
+
+        await LoadProjects();
+    }
+
+    private async Task LoadProjects()
+    {
+        loading = true;
+        try
+        {
+            if (AuthState.CurrentUser?.Role == UserRole.Admin)
+            {
+                projects = (await ProjectService.GetAllProjectsAsync()).ToList();
+            }
+            else
+            {
+                projects = (await ProjectService.GetProjectsByUserIdAsync(AuthState.CurrentUser!.Id)).ToList();
+            }
+            FilterProjects();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error loading projects: {ex.Message}";
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private void FilterProjects()
+    {
+        if (string.IsNullOrWhiteSpace(searchQuery))
+        {
+            filteredProjects = projects;
+        }
+        else
+        {
+            var query = searchQuery.ToLower();
+            filteredProjects = projects.Where(p =>
+                (p.Name?.ToLower().Contains(query) ?? false) ||
+                (p.Description?.ToLower().Contains(query) ?? false) ||
+                p.Status.ToString().ToLower().Contains(query)
+            ).ToList();
+        }
+    }
+
+    private void ShowAddProjectModal()
+    {
+        isEditMode = false;
+        editingProject = new Project
+        {
+            StartDate = DateTime.Today,
+            Status = ProjectStatus.Planning
+        };
+        errorMessage = string.Empty;
+        showModal = true;
+    }
+
+    private void ShowEditProjectModal(Project project)
+    {
+        isEditMode = true;
+        editingProject = new Project
+        {
+            Id = project.Id,
+            Name = project.Name,
+            Description = project.Description,
+            TotalBudget = project.TotalBudget,
+            StartDate = project.StartDate,
+            EndDate = project.EndDate,
+            Status = project.Status
+        };
+        errorMessage = string.Empty;
+        showModal = true;
+    }
+
+    private void CloseModal()
+    {
+        showModal = false;
+        errorMessage = string.Empty;
+    }
+
+    private async Task SaveProject()
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(editingProject.Name))
+            {
+                errorMessage = "Project name is required";
+                return;
+            }
+
+            if (editingProject.TotalBudget <= 0)
+            {
+                errorMessage = "Total budget must be greater than 0";
+                return;
+            }
+
+            if (isEditMode)
+            {
+                await ProjectService.UpdateProjectAsync(editingProject, AuthState.CurrentUser!.Id);
+            }
+            else
+            {
+                await ProjectService.CreateProjectAsync(editingProject, AuthState.CurrentUser!.Id);
+            }
+
+            await LoadProjects();
+            CloseModal();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error saving project: {ex.Message}";
+        }
+    }
+
+    private void SelectProject(int projectId)
+    {
+        Navigation.NavigateTo($"/project/{projectId}");
+    }
+
+    private async Task DeleteProject(int projectId)
+    {
+        try
+        {
+            var project = projects.FirstOrDefault(p => p.Id == projectId);
+            if (project == null) return;
+
+            var confirmed = await JSRuntime.InvokeAsync<bool>("confirm", $"Are you sure you want to delete project '{project.Name}'? This action cannot be undone.");
+            if (!confirmed) return;
+
+            await ProjectService.DeleteProjectAsync(projectId);
+            await LoadProjects();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error deleting project: {ex.Message}";
+        }
+    }
+
+    private string GetStatusBadgeClass(ProjectStatus status)
+    {
+        return status switch
+        {
+            ProjectStatus.Planning => "bg-blue-100 text-blue-800",
+            ProjectStatus.Active => "bg-green-100 text-green-800",
+            ProjectStatus.OnHold => "bg-yellow-100 text-yellow-800",
+            ProjectStatus.Completed => "bg-gray-100 text-gray-800",
+            ProjectStatus.Cancelled => "bg-red-100 text-red-800",
+            _ => "bg-gray-100 text-gray-800"
+        };
+    }
+
+    [Inject]
+    private IJSRuntime JSRuntime { get; set; } = default!;
+}

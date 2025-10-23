@@ -1,0 +1,194 @@
+﻿@using Microsoft.JSInterop
+@using FinancialMonitoring.RazorLib.Theme
+@using FinancialMonitoring.Service.Implementation
+@implements IDisposable
+@inject IJSRuntime JSRuntime
+@inject AuthStateService AuthState
+@inject ProjectStateService ProjectState
+@inject IAuthService AuthService
+@inject NavigationManager Navigation
+
+<div class="navbar bg-base-100 border-b border-base-300 h-16">
+    <div class="flex-1">
+        <div>
+            <h2 class="text-lg font-semibold">@PageTitle</h2>
+            @if (ProjectState.CurrentProject != null)
+            {
+                <p class="text-xs text-base-content/60">@ProjectState.CurrentProject.Name</p>
+            }
+        </div>
+    </div>
+    <div class="flex-none gap-2">
+        <div class="relative" @onclick="ToggleTheme">
+            <button class="btn btn-ghost btn-circle" type="button" aria-label="Toggle theme">
+                <div class="theme-toggle-dark @(IsDarkMode ? "active" : "")" aria-hidden="true">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                    </svg>
+                </div>
+                <div class="theme-toggle-light @(IsDarkMode ? "" : "active")" aria-hidden="true">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="5"></circle>
+                        <line x1="12" y1="1" x2="12" y2="3"></line>
+                        <line x1="12" y1="21" x2="12" y2="23"></line>
+                        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                        <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                        <line x1="1" y1="12" x2="3" y2="12"></line>
+                        <line x1="21" y1="12" x2="23" y2="12"></line>
+                        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                        <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+                    </svg>
+                </div>
+            </button>
+        </div>
+
+        <div class="dropdown dropdown-end">
+            <div tabindex="0" role="button" class="btn btn-ghost btn-circle avatar placeholder">
+                <div class="bg-primary text-primary-content rounded-full w-10">
+                    <span class="text-sm">@GetUserInitials()</span>
+                </div>
+            </div>
+            <ul tabindex="0" class="menu menu-sm dropdown-content mt-3 z-[1] p-2 shadow bg-base-100 rounded-box w-52 border border-base-300">
+                <li class="menu-title">
+                    <span>@GetUserName()</span>
+                    <span class="text-xs opacity-60">@GetUserRole()</span>
+                </li>
+                <li><a @onclick="HandleLogout">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                        <polyline points="16 17 21 12 16 7"></polyline>
+                        <line x1="21" y1="12" x2="9" y2="12"></line>
+                    </svg>
+                    Logout
+                </a></li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+<style>
+    .theme-toggle-btn {
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.5rem;
+    position: relative;
+    height: 40px;
+    width: 40px;
+    border-radius: 50%;
+    color: var(--theme-toggle-icon-color, currentColor);
+    transition: background-color 0.3s;
+    }
+
+    .theme-toggle-btn:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+    }
+
+    .theme-toggle-dark, .theme-toggle-light {
+    position: absolute;
+    transition: transform 0.5s cubic-bezier(0.23, 1, 0.32, 1), opacity 0.5s cubic-bezier(0.23, 1, 0.32, 1);
+    transform-origin: center;
+    }
+
+    .theme-toggle-dark {
+    opacity: 0;
+    transform: scale(0.5) rotate(-45deg);
+    }
+
+    .theme-toggle-light {
+    opacity: 0;
+    transform: scale(0.5) rotate(45deg);
+    }
+
+    .theme-toggle-dark.active {
+    opacity: 1;
+    transform: scale(1) rotate(0);
+    }
+
+    .theme-toggle-light.active {
+    opacity: 1;
+    transform: scale(1) rotate(0);
+    }
+</style>
+
+@code {
+    [Parameter]
+    public string PageTitle { get; set; } = "Dashboard";
+
+    [CascadingParameter]
+    private ThemeProvider? ThemeProvider { get; set; }
+
+    private bool IsDarkMode { get; set; } = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (ThemeProvider != null)
+        {
+            var currentTheme = await ThemeProvider.GetCurrentTheme();
+            IsDarkMode = currentTheme == "dark";
+        }
+
+        AuthState.AuthStateChanged += StateHasChanged;
+    }
+
+    public void Dispose()
+    {
+        AuthState.AuthStateChanged -= StateHasChanged;
+    }
+
+    private async Task ToggleTheme()
+    {
+        if (ThemeProvider != null)
+        {
+            await ThemeProvider.ToggleTheme();
+            IsDarkMode = !IsDarkMode;
+        }
+        else
+        {
+            IsDarkMode = !IsDarkMode;
+            await JSRuntime.InvokeVoidAsync("themeManager.toggleTheme");
+        }
+    }
+
+    private string GetUserInitials()
+    {
+        if (AuthState.CurrentUser == null)
+            return "?";
+
+        var firstInitial = !string.IsNullOrEmpty(AuthState.CurrentUser.FirstName) 
+            ? AuthState.CurrentUser.FirstName[0] 
+            : 'U';
+        var lastInitial = !string.IsNullOrEmpty(AuthState.CurrentUser.LastName) 
+            ? AuthState.CurrentUser.LastName[0] 
+            : 'U';
+
+        return $"{firstInitial}{lastInitial}";
+    }
+
+    private string GetUserName()
+    {
+        if (AuthState.CurrentUser == null)
+            return "Guest";
+
+        return $"{AuthState.CurrentUser.FirstName} {AuthState.CurrentUser.LastName}";
+    }
+
+    private string GetUserRole()
+    {
+        if (AuthState.CurrentUser == null)
+            return "";
+
+        return AuthState.CurrentUser.Role.ToString();
+    }
+
+    private async Task HandleLogout()
+    {
+        await AuthService.LogoutAsync();
+        ProjectState.ClearCurrentProject();
+        AuthState.ClearAuthState();
+        Navigation.NavigateTo("/login", forceLoad: true);
+    }
+}
